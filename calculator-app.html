@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calcly — Smart Calculator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #17171a;
+    --surface2: #1f1f24;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.14);
+    --accent: #c8fb5a;
+    --accent-dim: rgba(200,251,90,0.12);
+    --text: #f0f0f0;
+    --muted: #7a7a85;
+    --danger: #ff5c5c;
+    --gold: #f0b429;
+    --radius: 16px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    top: -30%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 600px;
+    height: 400px;
+    background: radial-gradient(ellipse, rgba(200,251,90,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .app-wrapper {
+    width: 100%;
+    max-width: 380px;
+    position: relative;
+  }
+
+  .logo {
+    text-align: center;
+    margin-bottom: 28px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .screen {
+    display: none;
+    animation: fadeUp 0.3s ease;
+  }
+  .screen.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── CALCULATOR ── */
+  .calc-card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .calc-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .calc-brand { font-size: 15px; font-weight: 700; letter-spacing: 0.05em; }
+  .calc-brand span { color: var(--accent); }
+
+  .user-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .user-badge .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .attempts-bar {
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .attempts-pips {
+    display: flex;
+    gap: 4px;
+  }
+
+  .pip {
+    width: 18px; height: 5px;
+    border-radius: 3px;
+    background: var(--border2);
+    transition: background 0.2s;
+  }
+  .pip.used { background: var(--accent); }
+  .pip.warn { background: var(--gold); }
+  .pip.danger { background: var(--danger); }
+
+  .display {
+    padding: 20px 22px 12px;
+    text-align: right;
+  }
+
+  .display-expr {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    min-height: 18px;
+    word-break: break-all;
+  }
+
+  .display-result {
+    font-family: 'DM Mono', monospace;
+    font-size: 42px;
+    font-weight: 400;
+    letter-spacing: -1px;
+    word-break: break-all;
+    line-height: 1.1;
+    min-height: 52px;
+  }
+
+  .keypad {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--border);
+  }
+
+  .key {
+    background: var(--surface);
+    border: none;
+    padding: 0;
+    height: 68px;
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.1s, transform 0.08s;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .key:active { transform: scale(0.94); background: var(--surface2); }
+  .key:hover { background: var(--surface2); }
+
+  .key.op { color: var(--accent); font-family: 'Syne', sans-serif; font-size: 16px; }
+  .key.func { background: var(--surface2); color: var(--muted); font-size: 13px; font-family: 'Syne', sans-serif; }
+  .key.func:hover { background: #25252a; }
+
+  .key.equals {
+    background: var(--accent);
+    color: #0d0d0f;
+    font-size: 22px;
+    font-weight: 600;
+    font-family: 'Syne', sans-serif;
+  }
+  .key.equals:hover { background: #d4ff6a; }
+
+  .key.zero { grid-column: span 2; }
+
+  /* ── AUTH SCREENS ── */
+  .auth-card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 32px 28px;
+  }
+
+  .auth-title {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .auth-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 28px;
+    line-height: 1.5;
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .field input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .field input:focus { border-color: var(--accent); }
+  .field input::placeholder { color: var(--muted); }
+
+  .btn-primary {
+    width: 100%;
+    background: var(--accent);
+    color: #0d0d0f;
+    border: none;
+    border-radius: 10px;
+    padding: 13px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: background 0.15s, transform 0.08s;
+  }
+
+  .btn-primary:hover { background: #d4ff6a; }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .auth-switch {
+    text-align: center;
+    margin-top: 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .auth-switch a {
+    color: var(--accent);
+    cursor: pointer;
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .auth-switch a:hover { text-decoration: underline; }
+
+  .error-msg {
+    background: rgba(255,92,92,0.1);
+    border: 1px solid rgba(255,92,92,0.25);
+    color: var(--danger);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 14px;
+    display: none;
+  }
+
+  /* ── BILLING ── */
+  .billing-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+
+  .billing-header .icon {
+    font-size: 32px;
+    margin-bottom: 10px;
+  }
+
+  .billing-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .billing-sub {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .plans {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+
+  .plan {
+    border: 1.5px solid var(--border2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+  }
+
+  .plan:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .plan.selected { border-color: var(--accent); background: var(--accent-dim); }
+
+  .plan-info .plan-name {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  .plan-info .plan-desc {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .plan-price {
+    text-align: right;
+  }
+
+  .plan-price .amount {
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--accent);
+  }
+
+  .plan-price .period {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .plan-popular {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--gold);
+    color: #0d0d0f;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 2px 10px;
+    border-radius: 20px;
+    text-transform: uppercase;
+  }
+
+  .payment-fields {
+    margin-bottom: 14px;
+  }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .plan-radio {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border2);
+    margin-right: 12px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.15s;
+  }
+
+  .plan.selected .plan-radio {
+    border-color: var(--accent);
+  }
+
+  .plan.selected .plan-radio::after {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .logout-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 11px;
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    letter-spacing: 0.05em;
+    padding: 0;
+  }
+  .logout-btn:hover { color: var(--text); }
+
+  /* ── RESULT FLASH ── */
+  .result-flash {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--accent);
+    color: #0d0d0f;
+    font-weight: 700;
+    font-size: 14px;
+    padding: 10px 22px;
+    border-radius: 40px;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 100;
+    white-space: nowrap;
+  }
+  .result-flash.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── MODAL OVERLAY ── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 50;
+    display: none;
+  }
+  .modal-overlay.active { display: flex; }
+
+  .modal-box {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 32px 28px;
+    width: 100%;
+    max-width: 380px;
+    animation: fadeUp 0.25s ease;
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 16px;
+    right: 18px;
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 20px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .modal-box { position: relative; }
+</style>
+</head>
+<body>
+
+<div class="result-flash" id="resultFlash">Calculation complete!</div>
+
+<!-- AUTH MODAL -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeAuthModal()">&#x2715;</button>
+
+    <!-- SIGNUP -->
+    <div id="signupView">
+      <div class="auth-title">Create account</div>
+      <div class="auth-sub">Sign up to see your result. Free plan includes 1 calculation.</div>
+      <div class="error-msg" id="signupError"></div>
+      <div class="field"><label>Email</label><input type="email" id="signupEmail" placeholder="you@example.com" /></div>
+      <div class="field"><label>Password</label><input type="password" id="signupPass" placeholder="••••••••" /></div>
+      <button class="btn-primary" onclick="doSignup()">Create account &rarr;</button>
+      <div class="auth-switch">Already have an account? <a onclick="showLogin()">Sign in</a></div>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="loginView" style="display:none;">
+      <div class="auth-title">Welcome back</div>
+      <div class="auth-sub">Sign in to view your calculation result.</div>
+      <div class="error-msg" id="loginError"></div>
+      <div class="field"><label>Email</label><input type="email" id="loginEmail" placeholder="you@example.com" /></div>
+      <div class="field"><label>Password</label><input type="password" id="loginPass" placeholder="••••••••" /></div>
+      <button class="btn-primary" onclick="doLogin()">Sign in &rarr;</button>
+      <div class="auth-switch">No account? <a onclick="showSignup()">Sign up</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- BILLING MODAL -->
+<div class="modal-overlay" id="billingModal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeBillingModal()">&#x2715;</button>
+    <div class="billing-header">
+      <div class="icon">&#9889;</div>
+      <div class="billing-title">You've used your free calculation</div>
+      <div class="billing-sub">Upgrade to keep calculating. Pick a plan that fits.</div>
+    </div>
+
+    <div class="plans">
+      <div class="plan" id="plan-starter" onclick="selectPlan('starter')">
+        <div class="plan-radio"></div>
+        <div class="plan-info">
+          <div class="plan-name">Starter</div>
+          <div class="plan-desc">3 more calculations</div>
+        </div>
+        <div class="plan-price">
+          <div class="amount">&#8377;5</div>
+          <div class="period">one-time</div>
+        </div>
+      </div>
+
+      <div class="plan" style="padding-top:20px;" id="plan-pro" onclick="selectPlan('pro')">
+        <div class="plan-popular">Most popular</div>
+        <div class="plan-radio"></div>
+        <div class="plan-info">
+          <div class="plan-name">Pro</div>
+          <div class="plan-desc">10 calculations</div>
+        </div>
+        <div class="plan-price">
+          <div class="amount">&#8377;10</div>
+          <div class="period">one-time</div>
+        </div>
+      </div>
+
+      <div class="plan" id="plan-unlimited" onclick="selectPlan('unlimited')">
+        <div class="plan-radio"></div>
+        <div class="plan-info">
+          <div class="plan-name">Power</div>
+          <div class="plan-desc">20 calculations</div>
+        </div>
+        <div class="plan-price">
+          <div class="amount">&#8377;15</div>
+          <div class="period">one-time</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="payment-fields">
+      <div class="field"><label>Card number</label><input type="text" id="cardNum" placeholder="1234 5678 9012 3456" maxlength="19" oninput="formatCard(this)" /></div>
+      <div class="field-row">
+        <div class="field"><label>Expiry</label><input type="text" id="cardExp" placeholder="MM / YY" maxlength="7" oninput="formatExp(this)" /></div>
+        <div class="field"><label>CVC</label><input type="text" id="cardCvc" placeholder="123" maxlength="3" /></div>
+      </div>
+    </div>
+
+    <div class="error-msg" id="billingError"></div>
+    <button class="btn-primary" onclick="doPurchase()">Pay &amp; unlock &rarr;</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="app-wrapper">
+  <div class="logo">Calcly</div>
+
+  <div class="calc-card">
+    <div class="calc-header">
+      <div class="calc-brand">calc<span>.</span>ly</div>
+      <div class="user-badge" id="userBadge" style="display:none;">
+        <div class="dot"></div>
+        <span id="userEmail">—</span>
+        <button class="logout-btn" onclick="doLogout()">&nbsp;Sign out</button>
+      </div>
+      <div class="user-badge" id="guestBadge">
+        <span style="color:var(--muted);font-size:11px;">Not signed in</span>
+      </div>
+    </div>
+
+    <div class="attempts-bar">
+      <span id="attemptsLabel">Sign in to calculate</span>
+      <div class="attempts-pips" id="attemptsPips"></div>
+    </div>
+
+    <div class="display">
+      <div class="display-expr" id="expr"></div>
+      <div class="display-result" id="displayVal">0</div>
+    </div>
+
+    <div class="keypad">
+      <button class="key func" onclick="clearAll()">AC</button>
+      <button class="key func" onclick="toggleSign()">+/−</button>
+      <button class="key func" onclick="inputPercent()">%</button>
+      <button class="key op" onclick="inputOp('/')">&#247;</button>
+
+      <button class="key" onclick="inputNum('7')">7</button>
+      <button class="key" onclick="inputNum('8')">8</button>
+      <button class="key" onclick="inputNum('9')">9</button>
+      <button class="key op" onclick="inputOp('*')">&#215;</button>
+
+      <button class="key" onclick="inputNum('4')">4</button>
+      <button class="key" onclick="inputNum('5')">5</button>
+      <button class="key" onclick="inputNum('6')">6</button>
+      <button class="key op" onclick="inputOp('-')">&#8722;</button>
+
+      <button class="key" onclick="inputNum('1')">1</button>
+      <button class="key" onclick="inputNum('2')">2</button>
+      <button class="key" onclick="inputNum('3')">3</button>
+      <button class="key op" onclick="inputOp('+')">+</button>
+
+      <button class="key zero" onclick="inputNum('0')">0</button>
+      <button class="key" onclick="inputDot()">.</button>
+      <button class="key equals" onclick="pressEquals()">=</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PLAN_CALCS = { starter: 3, pro: 10, unlimited: 20 };
+  const PLAN_LABELS = { starter: 'Starter (3 calcs)', pro: 'Pro (10 calcs)', unlimited: 'Power (20 calcs)' };
+
+  let state = {
+    users: {},
+    currentUser: null,
+    pendingResult: null
+  };
+
+  let calc = { current: '0', expr: '', waitingOp: false, op: null, prev: null };
+  let selectedPlan = null;
+
+  function getUser() { return state.currentUser ? state.users[state.currentUser] : null; }
+
+  function updateUI() {
+    const u = getUser();
+    if (u) {
+      document.getElementById('userBadge').style.display = 'flex';
+      document.getElementById('guestBadge').style.display = 'none';
+      document.getElementById('userEmail').textContent = u.email.split('@')[0];
+      updatePips(u);
+    } else {
+      document.getElementById('userBadge').style.display = 'none';
+      document.getElementById('guestBadge').style.display = 'flex';
+      document.getElementById('attemptsLabel').textContent = 'Sign in to calculate';
+      document.getElementById('attemptsPips').innerHTML = '';
+    }
+  }
+
+  function updatePips(u) {
+    const total = u.calcsTotal;
+    const used = u.calcsUsed;
+    const remaining = total - used;
+    document.getElementById('attemptsLabel').textContent = remaining + ' calculation' + (remaining !== 1 ? 's' : '') + ' left';
+    const pips = document.getElementById('attemptsPips');
+    pips.innerHTML = '';
+    const show = Math.min(total, 10);
+    for (let i = 0; i < show; i++) {
+      const d = document.createElement('div');
+      d.className = 'pip' + (i < used ? ' used' : '');
+      pips.appendChild(d);
+    }
+  }
+
+  function inputNum(n) {
+    if (calc.waitingOp) { calc.current = n; calc.waitingOp = false; }
+    else calc.current = calc.current === '0' ? n : calc.current + n;
+    document.getElementById('displayVal').textContent = calc.current;
+  }
+
+  function inputDot() {
+    if (calc.waitingOp) { calc.current = '0.'; calc.waitingOp = false; }
+    else if (!calc.current.includes('.')) calc.current += '.';
+    document.getElementById('displayVal').textContent = calc.current;
+  }
+
+  function inputOp(op) {
+    if (calc.prev !== null && !calc.waitingOp) compute();
+    calc.prev = parseFloat(calc.current);
+    calc.op = op;
+    calc.waitingOp = true;
+    const symbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+    document.getElementById('expr').textContent = calc.prev + ' ' + symbols[op];
+  }
+
+  function compute() {
+    if (calc.op === null || calc.prev === null) return;
+    const a = calc.prev, b = parseFloat(calc.current);
+    let r;
+    if (calc.op === '+') r = a + b;
+    else if (calc.op === '-') r = a - b;
+    else if (calc.op === '*') r = a * b;
+    else if (calc.op === '/') r = b === 0 ? 'Error' : a / b;
+    calc.current = r === 'Error' ? 'Error' : String(parseFloat(r.toFixed(10)));
+    calc.prev = null; calc.op = null;
+    return calc.current;
+  }
+
+  function clearAll() {
+    calc = { current: '0', expr: '', waitingOp: false, op: null, prev: null };
+    document.getElementById('displayVal').textContent = '0';
+    document.getElementById('expr').textContent = '';
+  }
+
+  function toggleSign() {
+    calc.current = String(parseFloat(calc.current) * -1);
+    document.getElementById('displayVal').textContent = calc.current;
+  }
+
+  function inputPercent() {
+    calc.current = String(parseFloat(calc.current) / 100);
+    document.getElementById('displayVal').textContent = calc.current;
+  }
+
+  function pressEquals() {
+    if (calc.op === null || calc.prev === null) return;
+    const u = getUser();
+    if (!u) {
+      const symbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+      const preview = calc.prev + ' ' + symbols[calc.op] + ' ' + calc.current;
+      state.pendingResult = { a: calc.prev, op: calc.op, b: parseFloat(calc.current) };
+      openAuthModal();
+      return;
+    }
+    if (u.calcsUsed >= u.calcsTotal) {
+      openBillingModal();
+      return;
+    }
+    showResult();
+  }
+
+  function showResult() {
+    const u = getUser();
+    const a = calc.prev, b = parseFloat(calc.current), op = calc.op;
+    const symbols = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+    let r;
+    if (op === '+') r = a + b;
+    else if (op === '-') r = a - b;
+    else if (op === '*') r = a * b;
+    else r = b === 0 ? 'Error' : a / b;
+    const result = r === 'Error' ? 'Error' : parseFloat(r.toFixed(10));
+    document.getElementById('expr').textContent = a + ' ' + symbols[op] + ' ' + b + ' =';
+    document.getElementById('displayVal').textContent = result;
+    calc.current = String(result);
+    calc.prev = null; calc.op = null; calc.waitingOp = true;
+    u.calcsUsed++;
+    state.pendingResult = null;
+    updatePips(u);
+    flashResult(result);
+  }
+
+  function flashResult(val) {
+    const el = document.getElementById('resultFlash');
+    el.textContent = '= ' + val;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  function openAuthModal() {
+    const u = getUser();
+    document.getElementById('authModal').classList.add('active');
+    if (u) showLogin(); else showSignup();
+  }
+
+  function closeAuthModal() { document.getElementById('authModal').classList.remove('active'); }
+
+  function showLogin() {
+    document.getElementById('signupView').style.display = 'none';
+    document.getElementById('loginView').style.display = 'block';
+    document.getElementById('loginError').style.display = 'none';
+  }
+
+  function showSignup() {
+    document.getElementById('loginView').style.display = 'none';
+    document.getElementById('signupView').style.display = 'block';
+    document.getElementById('signupError').style.display = 'none';
+  }
+
+  function doSignup() {
+    const email = document.getElementById('signupEmail').value.trim();
+    const pass = document.getElementById('signupPass').value;
+    const errEl = document.getElementById('signupError');
+    if (!email || !pass) { showErr(errEl, 'Please fill in both fields.'); return; }
+    if (state.users[email]) { showErr(errEl, 'Account already exists. Sign in instead.'); return; }
+    state.users[email] = { email, pass, calcsUsed: 0, calcsTotal: 1 };
+    state.currentUser = email;
+    closeAuthModal();
+    updateUI();
+    if (state.pendingResult) showResult();
+  }
+
+  function doLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const pass = document.getElementById('loginPass').value;
+    const errEl = document.getElementById('loginError');
+    const u = state.users[email];
+    if (!u) { showErr(errEl, 'No account found. Sign up first.'); return; }
+    if (u.pass !== pass) { showErr(errEl, 'Wrong password. Try again.'); return; }
+    state.currentUser = email;
+    closeAuthModal();
+    updateUI();
+    if (state.pendingResult || (calc.op !== null && calc.prev !== null)) {
+      if (u.calcsUsed >= u.calcsTotal) { openBillingModal(); return; }
+      if (calc.op !== null && calc.prev !== null) showResult();
+    }
+  }
+
+  function doLogout() {
+    state.currentUser = null;
+    clearAll();
+    updateUI();
+  }
+
+  function showErr(el, msg) {
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function openBillingModal() {
+    document.getElementById('billingModal').classList.add('active');
+    document.getElementById('billingError').style.display = 'none';
+    selectedPlan = null;
+    document.querySelectorAll('.plan').forEach(p => p.classList.remove('selected'));
+  }
+
+  function closeBillingModal() { document.getElementById('billingModal').classList.remove('active'); }
+
+  function selectPlan(plan) {
+    selectedPlan = plan;
+    document.querySelectorAll('.plan').forEach(p => p.classList.remove('selected'));
+    document.getElementById('plan-' + plan).classList.add('selected');
+  }
+
+  function formatCard(el) {
+    let v = el.value.replace(/\D/g, '').substring(0, 16);
+    el.value = v.replace(/(.{4})/g, '$1 ').trim();
+  }
+
+  function formatExp(el) {
+    let v = el.value.replace(/\D/g, '').substring(0, 4);
+    if (v.length >= 2) v = v.substring(0,2) + ' / ' + v.substring(2);
+    el.value = v;
+  }
+
+  function doPurchase() {
+    const errEl = document.getElementById('billingError');
+    if (!selectedPlan) { showErr(errEl, 'Please select a plan.'); return; }
+    const card = document.getElementById('cardNum').value.replace(/\s/g, '');
+    const exp = document.getElementById('cardExp').value;
+    const cvc = document.getElementById('cardCvc').value;
+    if (card.length < 16) { showErr(errEl, 'Enter a valid 16-digit card number.'); return; }
+    if (!exp.includes('/') || exp.length < 7) { showErr(errEl, 'Enter a valid expiry date.'); return; }
+    if (cvc.length < 3) { showErr(errEl, 'Enter a valid 3-digit CVC.'); return; }
+    const u = getUser();
+    const added = PLAN_CALCS[selectedPlan];
+    u.calcsTotal += added;
+    closeBillingModal();
+    updatePips(u);
+    flashResult('Plan unlocked! +' + added + ' calcs');
+    if (calc.op !== null && calc.prev !== null) {
+      setTimeout(() => { if (u.calcsUsed < u.calcsTotal) showResult(); }, 600);
+    }
+  }
+
+  updateUI();
+</script>
+</body>
+</html>
